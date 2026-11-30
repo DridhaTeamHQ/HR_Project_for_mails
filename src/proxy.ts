@@ -1,28 +1,35 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-/**
- * Simple password gate for the whole portal (pages + API).
- * Set PORTAL_PASSWORD in .env.local to turn it on. Any username works.
- */
-export function proxy(request: NextRequest) {
-  const password = process.env.PORTAL_PASSWORD;
-  if (!password) return NextResponse.next();
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
-  const header = request.headers.get("authorization") ?? "";
-  if (header.startsWith("Basic ")) {
-    try {
-      const decoded = atob(header.slice(6));
-      const supplied = decoded.slice(decoded.indexOf(":") + 1);
-      if (supplied === password) return NextResponse.next();
-    } catch {
-      // fall through to the challenge
+// Reachable without signing in. /logout must work even when the session has expired.
+const PUBLIC_PATHS = ["/login", "/logout", "/letter/logo.png"];
+
+/** Every page and API route requires a valid session cookie from the login form. */
+export async function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const loggedIn = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+
+  if (PUBLIC_PATHS.includes(pathname)) {
+    // Only redirect real page loads. The login form submits with POST (a server action);
+    // answering that with a redirect breaks it, e.g. when an old login tab is submitted
+    // after signing in elsewhere — the action simply signs in again and redirects itself.
+    if (pathname === "/login" && loggedIn && request.method === "GET") {
+      return NextResponse.redirect(new URL("/", request.url));
     }
+    return NextResponse.next();
   }
 
-  return new NextResponse("Authentication required", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="HR Portal", charset="UTF-8"' },
-  });
+  if (loggedIn) return NextResponse.next();
+
+  if (pathname.startsWith("/api/")) {
+    return Response.json({ ok: false, error: "Your session has expired. Please sign in again." }, { status: 401 });
+  }
+
+  const loginUrl = new URL("/login", request.url);
+  if (pathname !== "/") loginUrl.searchParams.set("next", pathname + search);
+  // 303 so that a POST (e.g. a server action from an expired page) becomes a GET of the login page
+  return NextResponse.redirect(loginUrl, request.method === "GET" ? 307 : 303);
 }
 
 export const config = {

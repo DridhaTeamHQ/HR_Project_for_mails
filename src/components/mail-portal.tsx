@@ -6,6 +6,7 @@ import {
   Eye,
   FileSpreadsheet,
   Loader2,
+  LogOut,
   Mail,
   Plus,
   RotateCcw,
@@ -225,7 +226,14 @@ function Portal() {
             Upload the student sheet, check the details, and email each student their certificate as a PDF.
           </p>
         </div>
-        <SenderBadge status={mailStatus} />
+        <div className="flex items-center gap-2">
+          <SenderBadge status={mailStatus} />
+          <form action="/logout" method="post">
+            <Button type="submit" variant="outline" size="sm" disabled={sending} title="Sign out">
+              <LogOut /> Logout
+            </Button>
+          </form>
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[340px_1fr]">

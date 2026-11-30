@@ -15,7 +15,7 @@ Built with Next.js (App Router), TypeScript, Tailwind CSS and shadcn/ui.
 - Editable subject and message with placeholders: `{{name}}`, `{{role}}`, `{{duration}}`, `{{date}}`
 - "Send test to me" before the real batch
 - Sends one email at a time (1.2s apart) with live status per row, Stop, and Retry failed
-- Optional password protection for the whole portal
+- Login form (username + password from `.env.local`); sessions last 12 hours
 
 ## Setup
 
@@ -34,7 +34,8 @@ npm run dev                   # http://localhost:3000
 | `SMTP_HOST` / `SMTP_PORT` | Defaults: `smtp.gmail.com` / `465` |
 | `MAIL_FROM_NAME` | Name shown in the inbox, e.g. `Dridha Technologies HR` |
 | `MAIL_REPLY_TO` | Optional reply-to address |
-| `PORTAL_PASSWORD` | Optional. When set, the browser asks for this password before opening the portal |
+| `PORTAL_USERNAME` / `PORTAL_PASSWORD` | **Required.** Login for the portal. Until both are set nobody can sign in. |
+| `SESSION_SECRET` | Optional random string that signs the login cookie. Changing it (or the password) signs everyone out. |
 
 `.env.local` is git-ignored — never commit it.
 
@@ -56,7 +57,9 @@ src/
   lib/letter-data.ts        Shared types, date formatting, validation, templates
   lib/parse-sheet.ts        Excel/CSV import
   lib/mailer.ts             SMTP (nodemailer)
-  proxy.ts                  Optional password gate
+  app/login/                Login page, form and login/logout actions
+  lib/session.ts            Signed session cookie helpers
+  proxy.ts                  Redirects to /login unless signed in
 public/
   letter/logo.png, letter/signature.png   Letterhead assets
   sample-students.csv                     Sample upload sheet

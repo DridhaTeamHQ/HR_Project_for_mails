@@ -1,4 +1,4 @@
-import { applyTemplate, isValidEmail, missingFields, type Recipient } from "@/lib/letter-data";
+import { applyTemplate, isValidEmail, missingFields, todayLetterDate, type Recipient } from "@/lib/letter-data";
 import { letterFileName, renderLetterPdf } from "@/lib/letter-pdf";
 import { getTransporter, textToHtml } from "@/lib/mailer";
 
@@ -28,14 +28,16 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, error: "Invalid recipient email" }, { status: 400 });
     }
 
-    const pdf = await renderLetterPdf(recipient);
-    const text = applyTemplate(body, recipient);
+    // The letter is always dated the day it is sent.
+    const date = todayLetterDate();
+    const pdf = await renderLetterPdf({ ...recipient, date });
+    const text = applyTemplate(body, recipient, date);
 
     const info = await transporter.sendMail({
       from: { name: cfg.fromName, address: cfg.user },
       to,
       replyTo: cfg.replyTo,
-      subject: (overrideTo === "self" ? "[TEST] " : "") + applyTemplate(subject, recipient),
+      subject: (overrideTo === "self" ? "[TEST] " : "") + applyTemplate(subject, recipient, date),
       text,
       html: textToHtml(text),
       attachments: [

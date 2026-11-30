@@ -1,5 +1,6 @@
 // Shared (client + server) helpers for the internship letter portal.
 
+/** What goes on the certificate. `date` is always the day the letter is generated. */
 export type LetterDetails = {
   name: string;
   role: string;
@@ -7,19 +8,21 @@ export type LetterDetails = {
   date: string;
 };
 
-export type Recipient = LetterDetails & {
+export type Recipient = {
   id: string;
   email: string;
-};
-
-export type Defaults = {
-  /** ISO date (yyyy-mm-dd) from the date picker */
-  date: string;
+  name: string;
   role: string;
   duration: string;
 };
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export type Defaults = {
+  role: string;
+  duration: string;
+};
+
+/** Letters are dated in Indian time, so a mail sent late at night isn't dated a day off. */
+export const LETTER_TIME_ZONE = "Asia/Kolkata";
 
 function ordinal(n: number) {
   const rem100 = n % 100;
@@ -36,56 +39,16 @@ function ordinal(n: number) {
   }
 }
 
-/** Formats a date the way the letter shows it: "31st Oct 2026". */
-export function formatLetterDate(date: Date) {
-  return `${ordinal(date.getDate())} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-}
-
-/** Converts a yyyy-mm-dd string (from <input type="date">) to the letter format. */
-export function formatIsoDate(iso: string) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  if (!m) return iso;
-  return formatLetterDate(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-}
-
-const MONTH_INDEX: Record<string, number> = Object.fromEntries(
-  ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].map((m, i) => [m, i]),
-);
-
-function validDate(y: number, m: number, d: number) {
-  const date = new Date(y, m, d);
-  return date.getFullYear() === y && date.getMonth() === m && date.getDate() === d ? date : null;
-}
-
-/**
- * Understands the date styles HR sheets usually contain:
- * "31st Oct 2026", "31 October 2026", "2026-10-31", "31/10/2026", "31-10-2026", "31.10.2026".
- * Slash/dash dates are read as day-month-year (Indian format).
- */
-export function parseLetterDate(text: string): Date | null {
-  const t = text.trim();
-  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
-  if (m) return validDate(+m[1], +m[2] - 1, +m[3]);
-  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t);
-  if (m) return validDate(+m[3], +m[2] - 1, +m[1]);
-  m = /^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?\s+(\d{4})$/i.exec(t);
-  if (m && m[2].toLowerCase() in MONTH_INDEX) return validDate(+m[3], MONTH_INDEX[m[2].toLowerCase()], +m[1]);
-  return null;
-}
-
-export function toIso(date: Date) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-/** Normalises any recognised date to the letter style; leaves unknown text untouched. */
-export function normaliseDateText(text: string) {
-  const d = parseLetterDate(text);
-  return d ? formatLetterDate(d) : text.trim();
-}
-
-export function todayIso() {
-  return toIso(new Date());
+/** Today's date in the letter style, e.g. "31st Oct 2026" (Indian time). */
+export function todayLetterDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: LETTER_TIME_ZONE,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${ordinal(Number(get("day")))} ${get("month").slice(0, 3)} ${get("year")}`;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -101,17 +64,16 @@ export function resolveRecipient(r: Recipient, defaults: Defaults): Recipient {
     email: r.email.trim(),
     role: (r.role.trim() || defaults.role.trim()).replace(/\.+$/, ""),
     duration: r.duration.trim() || defaults.duration.trim(),
-    date: r.date.trim() || formatIsoDate(defaults.date),
   };
 }
 
 /** Replaces {{name}}, {{role}}, {{duration}}, {{date}}, {{email}} in a template. */
-export function applyTemplate(template: string, r: Recipient) {
+export function applyTemplate(template: string, r: Recipient, date: string) {
   const values: Record<string, string> = {
     name: r.name,
     role: r.role,
     duration: r.duration,
-    date: r.date,
+    date,
     email: r.email,
   };
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, key: string) =>
@@ -126,8 +88,6 @@ export function missingFields(r: Recipient): string[] {
   else if (!isValidEmail(r.email)) missing.push("valid email");
   if (!r.role) missing.push("role");
   if (!r.duration) missing.push("duration");
-  if (!r.date) missing.push("date");
-  else if (!parseLetterDate(r.date)) missing.push("valid date");
   return missing;
 }
 

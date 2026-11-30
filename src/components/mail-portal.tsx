@@ -26,12 +26,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   DEFAULT_BODY,
   DEFAULT_SUBJECT,
-  formatIsoDate,
   missingFields,
-  parseLetterDate,
-  toIso,
   resolveRecipient,
-  todayIso,
+  todayLetterDate,
   type Defaults,
   type Recipient,
 } from "@/lib/letter-data";
@@ -68,7 +65,6 @@ function Portal() {
   const [recipients, setRecipients] = useState<Recipient[]>([]);
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [defaults, setDefaults] = useState<Defaults>({
-    date: todayIso(),
     role: saved.defaults?.role ?? "",
     duration: saved.defaults?.duration ?? "3 months",
   });
@@ -152,7 +148,7 @@ function Portal() {
   }
 
   function addRow() {
-    setRecipients((rows) => [...rows, { id: newId(), name: "", email: "", role: "", date: "", duration: "" }]);
+    setRecipients((rows) => [...rows, { id: newId(), name: "", email: "", role: "", duration: "" }]);
   }
 
   function removeRow(id: string) {
@@ -187,7 +183,7 @@ function Portal() {
 
   async function sendTest() {
     const sample = resolved.find((r) => !missingFields(r).length) ?? resolveRecipient(
-      { id: "test", name: "Test Student", email: mailStatus?.from || "test@example.com", role: "", duration: "", date: "" },
+      { id: "test", name: "Test Student", email: mailStatus?.from || "test@example.com", role: "", duration: "" },
       defaults,
     );
     setTestState({ state: "sending" });
@@ -242,7 +238,7 @@ function Portal() {
           <Card>
             <CardHeader>
               <CardTitle>1. Upload students</CardTitle>
-              <CardDescription>Excel (.xlsx) or CSV with columns Name, Email, and optionally Role, Date.</CardDescription>
+              <CardDescription>Excel (.xlsx) or CSV with columns Name, Email, and optionally Role.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
               <input
@@ -273,14 +269,12 @@ function Portal() {
               <CardDescription>Used for any student whose row leaves the field blank.</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <Field label="Letter date">
-                <Input
-                  type="date"
-                  value={defaults.date}
-                  onChange={(e) => setDefaults({ ...defaults, date: e.target.value })}
-                />
-                <span className="text-xs text-muted-foreground">Shows as “{formatIsoDate(defaults.date)}”</span>
-              </Field>
+              <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2 text-sm">
+                <span className="text-muted-foreground">Letter date</span>
+                <span className="font-medium">
+                  {todayLetterDate()} <span className="text-xs font-normal text-muted-foreground">(today, automatic)</span>
+                </span>
+              </div>
               <Field label="Role">
                 <Input
                   placeholder="e.g. Marketing Intern"
@@ -373,7 +367,6 @@ function Portal() {
                       <th className="px-2 py-2 font-medium">Name</th>
                       <th className="px-2 py-2 font-medium">Email</th>
                       <th className="px-2 py-2 font-medium">Role</th>
-                      <th className="px-2 py-2 font-medium">Date</th>
                       <th className="px-2 py-2 font-medium">Duration</th>
                       <th className="px-2 py-2 font-medium">Status</th>
                       <th className="w-20 px-2 py-2" />
@@ -403,12 +396,6 @@ function Portal() {
                             onChange={(v) => updateRow(r.id, "role", v)}
                             disabled={locked}
                             invalid={!res.role}
-                          />
-                          <DateCell
-                            value={r.date}
-                            fallbackIso={defaults.date}
-                            onChange={(v) => updateRow(r.id, "date", v)}
-                            disabled={locked}
                           />
                           <Cell
                             value={r.duration}
@@ -552,54 +539,6 @@ function Cell({
         aria-invalid={invalid || undefined}
         className={`h-8 w-full rounded-md border border-transparent bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground/70 hover:border-input focus:border-primary disabled:opacity-60 aria-invalid:border-destructive/60 ${wide ? "min-w-44" : "min-w-24"}`}
       />
-    </td>
-  );
-}
-
-/**
- * Date picker for one student. Empty means "use the common letter date" (shown dimmed);
- * picking a date stores it in the letter format, e.g. "31st Oct 2026".
- */
-function DateCell({
-  value,
-  fallbackIso,
-  onChange,
-  disabled,
-}: {
-  value: string;
-  fallbackIso: string;
-  onChange: (v: string) => void;
-  disabled?: boolean;
-}) {
-  const parsed = value ? parseLetterDate(value) : null;
-  const usingDefault = !value;
-  const invalid = Boolean(value) && !parsed;
-  const inputValue = parsed ? toIso(parsed) : usingDefault ? fallbackIso : "";
-  const letterText = parsed ? value : usingDefault ? formatIsoDate(fallbackIso) : `"${value}" is not a valid date — pick one`;
-
-  return (
-    <td className="px-1 py-1">
-      <div className="flex items-center gap-0.5">
-        <input
-          type="date"
-          value={inputValue}
-          onChange={(e) => onChange(e.target.value ? formatIsoDate(e.target.value) : "")}
-          disabled={disabled}
-          aria-invalid={invalid || undefined}
-          title={usingDefault ? `Common date: ${letterText}` : letterText}
-          className={`h-8 w-36 rounded-md border border-transparent bg-transparent px-2 text-sm outline-none hover:border-input focus:border-primary disabled:opacity-60 aria-invalid:border-destructive/60 ${usingDefault ? "text-muted-foreground" : ""}`}
-        />
-        {!usingDefault && !disabled && (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            title="Use the common letter date"
-            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <RotateCcw className="size-3" />
-          </button>
-        )}
-      </div>
     </td>
   );
 }

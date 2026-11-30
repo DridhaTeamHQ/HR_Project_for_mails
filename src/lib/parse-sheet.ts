@@ -1,20 +1,19 @@
 import { readSheet } from "read-excel-file/browser";
 
-import { formatLetterDate, normaliseDateText, type Recipient } from "@/lib/letter-data";
+import type { Recipient } from "@/lib/letter-data";
 
 type Cell = string | number | boolean | Date | null;
 
-const COLUMN_MATCHERS: Record<"name" | "email" | "role" | "date" | "duration", RegExp> = {
+const COLUMN_MATCHERS: Record<"name" | "email" | "role" | "duration", RegExp> = {
   email: /e-?mail/i,
   name: /name/i,
   role: /role|designation|position|title/i,
-  date: /date/i,
   duration: /duration|tenure|period|months/i,
 };
 
 function cellToString(cell: Cell): string {
   if (cell === null || cell === undefined) return "";
-  if (cell instanceof Date) return formatLetterDate(cell);
+  if (cell instanceof Date) return "";
   return String(cell).trim();
 }
 
@@ -58,7 +57,8 @@ export function newId() {
 
 /**
  * Reads an .xlsx or .csv file. The header row is found automatically (the first row
- * with an "Email" column); Name / Role / Date / Duration columns are optional.
+ * with an "Email" column); Name / Role / Duration columns are optional
+ * (a Date column is ignored: letters are always dated the day they are sent).
  */
 export async function parseStudentFile(file: File): Promise<Recipient[]> {
   const isCsv = file.name.toLowerCase().endsWith(".csv");
@@ -66,13 +66,13 @@ export async function parseStudentFile(file: File): Promise<Recipient[]> {
 
   const headerIndex = rows.findIndex((r) => r.some((c) => typeof c === "string" && COLUMN_MATCHERS.email.test(c)));
   if (headerIndex === -1) {
-    throw new Error('Could not find an "Email" column. Make sure the first row has headers like Name, Email, Role, Date.');
+    throw new Error('Could not find an "Email" column. Make sure the first row has headers like Name, Email, Role.');
   }
 
   const header = rows[headerIndex].map((c) => cellToString(c));
   const col: Partial<Record<keyof typeof COLUMN_MATCHERS, number>> = {};
   // email first so "Email" isn't mistaken for name etc.
-  (["email", "name", "role", "date", "duration"] as const).forEach((key) => {
+  (["email", "name", "role", "duration"] as const).forEach((key) => {
     const idx = header.findIndex(
       (h, i) => COLUMN_MATCHERS[key].test(h) && !Object.values(col).includes(i),
     );
@@ -89,7 +89,6 @@ export async function parseStudentFile(file: File): Promise<Recipient[]> {
       name: get(r, "name"),
       email: get(r, "email"),
       role: get(r, "role"),
-      date: normaliseDateText(get(r, "date")),
       duration: get(r, "duration"),
     }))
     .filter((r) => r.name || r.email);

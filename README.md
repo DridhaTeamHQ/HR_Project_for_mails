@@ -9,9 +9,10 @@ Built with Next.js (App Router), TypeScript, Tailwind CSS and shadcn/ui.
 
 ## Features
 
-- Upload `.xlsx` or `.csv` — columns are detected by name: **Name**, **Email**, and optionally **Role**, **Date**, **Duration**
-- Common details (letter date, role, duration) fill any blank cells, so a sheet with only Name + Email works
-- Editable table with a date picker per student, letter preview, and validation (missing/invalid email or date, duplicate emails are skipped)
+- Upload `.xlsx` or `.csv` — columns are detected by name: **Name**, **Email**, and optionally **Role**, **Duration**
+- Letters are always dated **today** (Indian time) at the moment they are sent; any Date column in the sheet is ignored
+- Common details (role, duration) fill any blank cells, so a sheet with only Name + Email works
+- Editable table with letter preview and validation (missing/invalid emails are flagged, duplicate emails are skipped)
 - Editable subject and message with placeholders: `{{name}}`, `{{role}}`, `{{duration}}`, `{{date}}`
 - "Send test to me" before the real batch
 - Sends one email at a time (1.2s apart) with live status per row, Stop, and Retry failed

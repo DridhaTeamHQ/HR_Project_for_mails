@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# HR_Project_for_mails
 
-## Getting Started
+HR portal for emailing **Internship Completion Certificates** to students in bulk.
+HR uploads an Excel/CSV sheet, the portal builds a personalised PDF certificate for each
+student (Dridha Technologies letterhead, signature, name, role, duration, date) and emails it
+from a Google Workspace mailbox.
 
-First, run the development server:
+Built with Next.js (App Router), TypeScript, Tailwind CSS and shadcn/ui.
+
+## Features
+
+- Upload `.xlsx` or `.csv` — columns are detected by name: **Name**, **Email**, and optionally **Role**, **Date**, **Duration**
+- Common details (letter date, role, duration) fill any blank cells, so a sheet with only Name + Email works
+- Editable table with a date picker per student, letter preview, and validation (missing/invalid email or date, duplicate emails are skipped)
+- Editable subject and message with placeholders: `{{name}}`, `{{role}}`, `{{duration}}`, `{{date}}`
+- "Send test to me" before the real batch
+- Sends one email at a time (1.2s apart) with live status per row, Stop, and Retry failed
+- Optional password protection for the whole portal
+
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Environment variables (`.env.local`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Description |
+| --- | --- |
+| `SMTP_USER` | Sender mailbox, e.g. `hr@yourcompany.com` |
+| `SMTP_PASS` | Google **App Password** (Google Account → Security → 2-Step Verification → App passwords). Not the normal password. |
+| `SMTP_HOST` / `SMTP_PORT` | Defaults: `smtp.gmail.com` / `465` |
+| `MAIL_FROM_NAME` | Name shown in the inbox, e.g. `Dridha Technologies HR` |
+| `MAIL_REPLY_TO` | Optional reply-to address |
+| `PORTAL_PASSWORD` | Optional. When set, the browser asks for this password before opening the portal |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`.env.local` is git-ignored — never commit it.
 
-## Learn More
+## Sending limits
 
-To learn more about Next.js, take a look at the following resources:
+Google Workspace allows about 2,000 emails per user per day (500 for trial / free Gmail accounts).
+If the limit is hit, Gmail pauses sending for up to 24 hours; use **Retry failed** afterwards.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Project structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+  app/page.tsx              Portal page
+  app/api/preview/route.ts  Returns the certificate PDF for one student
+  app/api/send/route.ts     Builds the PDF and emails it
+  app/api/status/route.ts   Reports whether the sender is configured
+  components/mail-portal.tsx  Portal UI
+  lib/letter-pdf.ts         Certificate layout (pdf-lib)
+  lib/letter-data.ts        Shared types, date formatting, validation, templates
+  lib/parse-sheet.ts        Excel/CSV import
+  lib/mailer.ts             SMTP (nodemailer)
+  proxy.ts                  Optional password gate
+public/
+  letter/logo.png, letter/signature.png   Letterhead assets
+  sample-students.csv                     Sample upload sheet
+```
